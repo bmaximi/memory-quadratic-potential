@@ -1,4 +1,4 @@
-function gammaj = solve_constr_lsq(lambdaj,y,t,Omega,opt)
+function [gammaj, counter] = solve_constr_lsq(lambdaj,y,t,Omega,opt)
     
     % Set necessary parameters
     if ~isfield(opt,'acf')
@@ -23,7 +23,6 @@ function gammaj = solve_constr_lsq(lambdaj,y,t,Omega,opt)
     Y2 = 1i*kron(lambdaj.^2.',I-P);
     Y3 = kron(lambdaj.^3.',I+P);
     Psi0 = -kron(lambdaj.^(-1).',I);
-    Psi1 = kron(lambdaj.^(-2).',I);
     Psi2 = kron(lambdaj.^(-3).',I+P);
     
     % switch 
@@ -37,8 +36,13 @@ function gammaj = solve_constr_lsq(lambdaj,y,t,Omega,opt)
     d = [zeros(dim^2,1); reshape(eye(dim),[],1); zeros(dim^2+length(evenIndex),1)];
 
     if Omega~=inf & size(B,1) < dim*dim*m
+        Psi1 = kron(lambdaj.^(-2).',I);
         B = [Psi1; B];
         d = [-reshape(inv(Omega),[],1);d];
+    elseif Omega==inf & size(B,1) < dim*dim*m
+        Psi1 = 1i*kron(lambdaj.^(-2).',I-P);
+        B = [Psi1(evenIndex,:); B];
+        d = [zeros(length(evenIndex),1); d];
     end
 
     a = constr_lsq(G,b,B,d);
@@ -47,11 +51,11 @@ function gammaj = solve_constr_lsq(lambdaj,y,t,Omega,opt)
     sdp1 = min(eig(reshape(Y3*a,dim,dim))) > 0;
     sdp2 = min(eig(reshape(Psi2*a,dim,dim))) > 0;
     
-    counter = 1; % counter to avoid dead loop below
+    counter = 0; % counter to avoid dead loop below (also to check if sdp is needed)
     
     % if sdp constraints are violated, add it to list of constraints and
     % solve augmented optimization problem
-    while (~sdp1 || ~sdp2) & counter <= 2
+    while (~sdp1 || ~sdp2) & counter <= 1
         cvx_begin quiet sdp
             variable a(m*dim*dim) complex;
             minimize( norm(b-G*a, 'fro') );

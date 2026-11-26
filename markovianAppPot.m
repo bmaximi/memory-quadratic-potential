@@ -22,10 +22,11 @@ out.poles = blockaaa(omega,F,opt);
 out.lambdaj = calcExponents(out.poles,tau);
 
 % coefficients with optimization problem
-out.gammaj = solve_constr_lsq(out.lambdaj,y,t,Omega,opt);
+[out.gammaj, out.sdpused] = solve_constr_lsq(out.lambdaj,y,t,Omega,opt);
 
 % set up system matrix
-out.A = constrSysmat(out.lambdaj,out.gammaj);
+tmpA = constrSysmat(out.lambdaj,out.gammaj);
+out.A = trafoSysmat(tmpA,dim);
 m = size(out.A,1);
 
 % solve Lur'e system
