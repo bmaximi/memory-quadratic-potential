@@ -56,6 +56,15 @@ function poles = blockaaa(Z,F,opt)
     end
 
     poles = calcPoles(w,z);
+    
+    % remove spurious poles
+    res = computeResidues(f,z,w,poles);
+    for i=1:length(poles)
+        normres(i) = norm(res(:,:,i),'F');
+    end
+    inds = normres < 1e-6;
+    poles(inds) = [];
+    poles = poles(abs(real(poles))>1e-8);
 end
 
 function L = constrLoewner(J,F,f,Z,z)
@@ -95,6 +104,24 @@ function R = computeRatApp(F,f,J,w,Z,z)
             D = D + w(l) / (Z(J(k)) - z(l));
         end
         R(:,:,J(k)) = N / D;
+    end
+end
+
+function res = computeResidues(f,z,w,pol)
+    m = length(pol);
+    d = size(f,1);
+    res = zeros(d,d,m);
+    dz = 1e-5*exp(2i*pi*(0:3)/4);
+    
+    for i=1:m
+        for j=1:4
+            N = zeros(d); D = 0;
+            for k=1:length(z)
+                N = N + w(k)*f(:,:,k) / (pol(i)+dz(j)-z(k));
+                D = D + w(k) / (pol(i)+dz(j)-z(k));
+            end
+            res(:,:,i) = res(:,:,i) + (N/D)*dz(j)/4;
+        end
     end
 end
 
